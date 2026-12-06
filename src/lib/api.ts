@@ -1,4 +1,28 @@
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000";
+const API_BASE =
+  process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/+$/, "") ||
+  (process.env.NODE_ENV === "development" ? "http://localhost:8000" : "");
+
+function getApiUrl(path: string): string {
+  if (!API_BASE) {
+    throw new Error(
+      "The API is not configured. Set NEXT_PUBLIC_API_BASE_URL to your deployed backend URL and redeploy the frontend."
+    );
+  }
+  return `${API_BASE}${path}`;
+}
+
+async function fetchApi(input: string, init?: RequestInit): Promise<Response> {
+  try {
+    return await fetch(input, init);
+  } catch (error) {
+    if (error instanceof TypeError) {
+      throw new Error(
+        `Unable to connect to the Spendly API at ${API_BASE}. Check that the backend is running, NEXT_PUBLIC_API_BASE_URL is correct, and the frontend origin is allowed by backend CORS.`
+      );
+    }
+    throw error;
+  }
+}
 
 function getToken(): string | null {
   if (typeof window === "undefined") return null;
@@ -18,7 +42,7 @@ async function request<T>(
     (headers as Record<string, string>)["Authorization"] = `Bearer ${token}`;
   }
 
-  const res = await fetch(`${API_BASE}${path}`, {
+  const res = await fetchApi(getApiUrl(path), {
     ...options,
     headers,
   });
@@ -44,7 +68,7 @@ export const api = {
     const form = new URLSearchParams();
     form.append("username", email);
     form.append("password", password);
-    const res = await fetch(`${API_BASE}/api/auth/login`, {
+    const res = await fetchApi(getApiUrl("/api/auth/login"), {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: form,
